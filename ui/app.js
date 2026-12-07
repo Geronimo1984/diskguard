@@ -15,8 +15,13 @@
 		if (n >= 1e6) return (n / 1e6).toFixed(1) + " МБ";
 		return Math.round(n / 1e3) + " КБ";
 	}
+	function duration(sec) {
+		var m = Math.floor(sec / 60), s = sec % 60;
+		return (m ? m + " МИН " : "") + s + " С";
+	}
 
-	var state = { disks: [], sleepLocked: false, busy: "", log: [] }, selected = null;
+	var state = { disks: [], sleepLocked: false, busy: "", busyFor: 0, log: [], uncleanAbsent: [], settings: { idle: 0, lid: true, hotkey: true } };
+	var selected = null, importantOnly = false;
 
 	// Swift вызывает это при каждом изменении.
 	window.diskguardRender = function (s) {
@@ -28,17 +33,26 @@
 	};
 
 	function current() { return state.disks.filter(function (d) { return d.device === selected; })[0]; }
+	function guardedMounted() { return state.disks.filter(function (d) { return d.mount && d.guarded; }); }
 
 	function render() {
-		renderList(); renderPosts(); renderDetail(); renderButtons(); renderNfo();
+		renderList(); renderPosts(); renderDetail(); renderButtons(); renderSettings(); renderNfo();
 	}
 
 	function renderList() {
-		$("list").innerHTML = state.disks.length ? state.disks.map(function (d) {
+		var rows = state.disks.map(function (d) {
+			var led = d.syscheck ? "run" : (d.unclean ? "err" : (d.mount ? "ok" : "off"));
+			var flag = d.unclean ? '<span class="flag">АВАРИЯ</span>' : (!d.guarded ? '<span class="flag dim">БЕЗ ОХРАНЫ</span>' : "");
 			return '<div class="item' + (d.device === selected ? " sel" : "") + '" data-dev="' + esc(d.device) + '">' +
-				'<span class="led ' + (d.mount ? "ok" : "off") + '"></span><span class="name">' + esc(d.name) + "</span>" +
+				'<span class="led ' + led + '"></span><span class="name">' + esc(d.name) + "</span>" + flag +
 				'<span class="size">' + bytes(d.size) + "</span></div>";
-		}).join("") : '<div class="empty">ВНЕШНИХ ДИСКОВ НЕТ<br><br>подключите кабель</div>';
+		});
+		// Аварийно отключённые диски, которых сейчас нет, — тоже в списке.
+		(state.uncleanAbsent || []).forEach(function (name) {
+			rows.push('<div class="item ghost"><span class="led err"></span><span class="name">' + esc(name) +
+				'</span><span class="flag">НЕТ · АВАРИЯ</span></div>');
+		});
+		$("list").innerHTML = rows.length ? rows.join("") : '<div class="empty">ВНЕШНИХ ДИСКОВ НЕТ<br><br>подключите кабель</div>';
 	}
 
 	function post(id, cls, text, valCls) {
@@ -48,40 +62,62 @@
 	}
 
 	function renderPosts() {
-		var mounted = state.disks.filter(function (d) { return d.mount; }).length;
-		if (state.busy) { post("Sleep", "run", "ЖДУ...", ""); }
+		var guarded = state.disks.filter(function (d) { return d.guarded; });
+		var mounted = guarded.filter(function (d) { return d.mount; }).length;
+		var checking = state.disks.some(function (d) { return d.syscheck; });
+		if (state.busy || checking) { post("Sleep", "run", state.sleepLocked ? "ЗАПРЕЩЁН" : "ЖДУ...", ""); }
 		else if (state.sleepLocked) { post("Sleep", "ok", "ЗАПРЕЩЁН", "good"); }
 		else { post("Sleep", "", "РАЗРЕШЁН", ""); }
 
 		if (mounted) { post("Off", "ok", "ПОД ОХРАНОЙ", "good"); }
 		else { post("Off", "", "СВОБОДНО", ""); }
 
-		if (!state.disks.length) { post("Disks", "", "НЕТ", ""); }
-		else if (mounted === state.disks.length) { post("Disks", "ok", mounted + " / " + state.disks.length + " В СЕТИ", "good"); }
-		else { post("Disks", "warn", mounted + " / " + state.disks.length + " В СЕТИ", "warn"); }
+		if (!guarded.length) { post("Disks", "", "НЕТ", ""); }
+		else if (mounted === guarded.length) { post("Disks", "ok", mounted + " / " + guarded.length + " В СЕТИ", "good"); }
+		else { post("Disks", "warn", mounted + " / " + guarded.length + " В СЕТИ", "warn"); }
+
+		var crashes = state.disks.filter(function (d) { return d.unclean; }).length + (state.uncleanAbsent || []).length;
+		if (checking) { post("Crash", "run", "ПРОВЕРКА", ""); }
+		else if (crashes) { post("Crash", "bad", "БЫЛА: " + crashes, "bad"); }
+		else { post("Crash", "ok", "НЕ БЫЛО", "good"); }
+	}
+
+	function kv(k, v, cls) {
+		return '<span class="k">' + k + '</span><span class="v ' + (cls || "") + '">' + esc(v) + "</span>";
 	}
 
 	function renderDetail() {
 		var d = current();
 		if (!d) {
-			$("detail").innerHTML = '<div class="empty" style="padding-top:22px">Нет внешних дисков.</div>';
+			$("detail").innerHTML = '<div class="empty" style="padding-top:44px">Нет внешних дисков.</div>';
 			$("fillBar").style.width = "0%"; $("fillRight").textContent = "";
-			$("statusText").textContent = state.busy || "ГОТОВ К РАБОТЕ";
+			$("statusText").textContent = busyLine() || "ГОТОВ К РАБОТЕ";
 			return;
 		}
-		var stateText = d.mount ? "ПОДКЛЮЧЁН" : "НЕ ПОДКЛЮЧЁН";
-		$("detail").innerHTML = '<div class="kv">' +
-			'<span class="k">ДИСК</span><span class="v">' + esc(d.name) + "</span>" +
-			'<span class="k">СОСТОЯНИЕ</span><span class="v ' + (d.mount ? "good" : "warn") + '">' + stateText + "</span>" +
-			'<span class="k">УСТРОЙСТВО</span><span class="v">/dev/' + esc(d.device) + (d.fs ? " · " + esc(d.fs) : "") + "</span>" +
-			'<span class="k">ПУТЬ</span><span class="v">' + esc(d.mount || "—") + "</span>" +
+		var stateText = d.syscheck ? "MACOS ПРОВЕРЯЕТ (" + d.syscheck + ")" : (d.mount ? "ПОДКЛЮЧЁН" : "НЕ ПОДКЛЮЧЁН");
+		var html = '<div class="kv">' +
+			kv("ДИСК", d.name) +
+			kv("СОСТОЯНИЕ", stateText, d.syscheck ? "run" : (d.mount ? "good" : "warn")) +
+			kv("УСТРОЙСТВО", "/dev/" + d.device + (d.fs ? " · " + d.fs : "")) +
+			kv("ПУТЬ", d.mount || "—") +
+			kv("ОХРАНА", d.guarded ? "ВКЛЮЧЕНА" : "СНЯТА — Mac может уснуть, выключение не спросит", d.guarded ? "good" : "warn") +
+			kv("АВАРИЯ", d.unclean ? "отключился без извлечения " + d.unclean + " — нужна проверка" : "не было", d.unclean ? "bad" : "") +
+			(d.zerkalo ? kv("ZERKALO", d.zerkalo, d.zerkaloClass) : "") +
+			(d.smart ? kv("SMART", d.smart, d.smartClass) : "") +
 			"</div>";
+		$("detail").innerHTML = html;
 
 		var used = d.mount && d.size ? (d.size - d.free) / d.size : 0;
 		$("fillBar").style.width = Math.round(used * 100) + "%";
 		$("fillBar").classList.toggle("high", used > 0.9);
-		$("fillRight").textContent = d.mount ? "СВОБОДНО " + bytes(d.free) + " ИЗ " + bytes(d.size) : "";
-		$("statusText").textContent = state.busy || (d.mount ? "ДИСК ПОД ОХРАНОЙ — СОН ПО ПРОСТОЮ ЗАПРЕЩЁН" : "ДИСК ВИДЕН, НО НЕ ПОДКЛЮЧЁН — НАЖМИ «ПОДКЛЮЧИТЬ»");
+		$("fillRight").textContent = d.mount ? "СВОБОДНО " + bytes(d.free) + " ИЗ " + bytes(d.size) + (used > 0.9 ? " · МАЛО МЕСТА" : "") : "";
+		$("statusText").textContent = busyLine() || (d.syscheck ? "MACOS ПРОВЕРЯЕТ ДИСК — НЕ ОТКЛЮЧАЙТЕ, MAC НЕ УСНЁТ"
+			: d.mount ? (d.guarded ? "ДИСК ПОД ОХРАНОЙ — СОН ПО ПРОСТОЮ ЗАПРЕЩЁН" : "ДИСК ПОДКЛЮЧЁН БЕЗ ОХРАНЫ")
+			: "ДИСК ВИДЕН, НО НЕ ПОДКЛЮЧЁН — НАЖМИ «ПОДКЛЮЧИТЬ»");
+	}
+
+	function busyLine() {
+		return state.busy ? state.busy.toUpperCase() + (state.busyFor > 5 ? " · " + duration(state.busyFor) : "") : "";
 	}
 
 	function renderButtons() {
@@ -89,7 +125,25 @@
 		$("mountBtn").disabled = busy || !d || !!d.mount;
 		$("ejectBtn").disabled = busy || !d || !d.mount;
 		$("openBtn").disabled = !d || !d.mount;
+		$("verifyBtn").disabled = busy || !d || !d.mount;
+		$("verifyBtn").classList.toggle("alarm", !!(d && d.unclean));
+		$("mirrorBtn").disabled = busy || !d || !d.mount || !d.zerkalo;
+		$("guardBtn").disabled = !d;
+		$("guardBtn").textContent = "ОХРАНА: " + (d && !d.guarded ? "ВЫКЛ" : "ВКЛ");
+		$("guardBtn").classList.toggle("on", !!(d && d.guarded));
 		$("mountAllBtn").disabled = busy || !state.disks.some(function (d) { return !d.mount; });
+		$("ejectAllBtn").disabled = busy || !state.disks.some(function (d) { return d.mount; });
+	}
+
+	function renderSettings() {
+		var s = state.settings || {};
+		$("idleBtn").textContent = "АВТО-ИЗВЛЕЧЕНИЕ: " + (s.idle ? "ПРОСТОЙ " + s.idle + " МИН" : "ВЫКЛ");
+		$("idleBtn").classList.toggle("on", !!s.idle);
+		$("lidBtn").textContent = "КРЫШКА: " + (s.lid ? "НАПОМИНАТЬ" : "НЕ НАПОМИНАТЬ");
+		$("lidBtn").classList.toggle("on", !!s.lid);
+		$("hotkeyBtn").textContent = "⌃⌥⌘E ИЗВЛЕЧЬ ВСЕ: " + (s.hotkey ? "ВКЛ" : "ВЫКЛ");
+		$("hotkeyBtn").classList.toggle("on", !!s.hotkey);
+		$("filterBtn").textContent = importantOnly ? "ВСЁ" : "ВАЖНОЕ";
 	}
 
 	// ---------- NFO с журналом ----------
@@ -108,16 +162,20 @@
 	}).concat([
 		"",
 		"  ╔══════════════════════════════════════════════════════════════╗",
-		"  ║  RELEASE : DISKGUARD.v1.0-GRN       TYPE : DISK GUARD        ║",
-		"  ║  GUARDS  : SLEEP · SHUTDOWN · LOGOUT   TARGET : USB / TB     ║",
+		"  ║  RELEASE : DISKGUARD.v1.1-GRN       TYPE : DISK GUARD        ║",
+		"  ║  GUARDS  : SLEEP · SHUTDOWN · CRASH · ZERKALO · SMART        ║",
 		"  ╚══════════════════════════════════════════════════════════════╝",
 		""
 	]);
 
+	var IMPORTANT = /\[(АВАРИЯ|ПРОВЕРКА|ИЗВЛ|ПОДКЛ|ZERKALO|SMART|МЕСТО|КРЫШКА|СОН)\]|ВНИМАНИЕ|не извлечён|ответ/;
+
 	function renderNfo() {
-		var body = (state.log || []).map(function (line) {
-			var cls = /ВНИМАНИЕ|не извлечён|ошибк|код [1-9]/i.test(line) ? "bad"
-				: /извлеч|подключ|запрещён|разрешён/i.test(line) ? "" : "dim";
+		var lines = (state.log || []).filter(function (line) { return !importantOnly || IMPORTANT.test(line); });
+		var body = lines.map(function (line) {
+			var cls = /\[АВАРИЯ\]|ВНИМАНИЕ|не извлечён|НЕ скопировано|ошибк|код [1-9]/i.test(line) ? "bad"
+				: /\[(ПРОВЕРКА|МЕСТО|КРЫШКА|SMART)\]/.test(line) ? "warn"
+				: /извлеч|подключ|запрещён|разрешён|\[ZERKALO\]/i.test(line) ? "" : "dim";
 			return cls ? '<span class="' + cls + '">' + esc(line) + "</span>" : esc(line);
 		}).join("\n");
 		var el = $("nfo");
@@ -129,41 +187,66 @@
 	// ---------- события ----------
 	$("list").onclick = function (e) {
 		var it = e.target.closest(".item");
-		if (it) { selected = it.getAttribute("data-dev"); render(); }
+		if (it && it.getAttribute("data-dev")) { selected = it.getAttribute("data-dev"); render(); }
 	};
-	$("mountBtn").onclick = function () { var d = current(); if (d) send("mount", d.whole); };
-	$("ejectBtn").onclick = function () { var d = current(); if (d) send("eject", d.whole); };
+	function withDisk(cmd, field) {
+		return function () { var d = current(); if (d) send(cmd, d[field]); };
+	}
+	$("mountBtn").onclick = withDisk("mount", "whole");
+	$("ejectBtn").onclick = withDisk("eject", "whole");
 	$("openBtn").onclick = function () { var d = current(); if (d && d.mount) send("open", d.mount); };
+	$("verifyBtn").onclick = withDisk("verify", "device");
+	$("mirrorBtn").onclick = withDisk("mirrorEject", "whole");
+	$("guardBtn").onclick = withDisk("guard", "name");
 	$("logBtn").onclick = function () { send("log"); };
 	$("mountAllBtn").onclick = function () { send("mountAll"); };
+	$("ejectAllBtn").onclick = function () { send("ejectAll"); };
 	$("refreshBtn").onclick = function () { send("refresh"); };
+	$("idleBtn").onclick = function () { send("idle"); };
+	$("lidBtn").onclick = function () { send("lid"); };
+	$("hotkeyBtn").onclick = function () { send("hotkey"); };
+	$("filterBtn").onclick = function () { importantOnly = !importantOnly; render(); };
 
 	$("scrollText").textContent =
-		"*** DISKGUARD.v1.0-GRN *** ОХРАНА ВНЕШНИХ ДИСКОВ *** ПОКА ДИСК В СЕТИ — MAC НЕ УСНЁТ ПО ПРОСТОЮ *** " +
-		"БЕЗ ИЗВЛЕЧЕНИЯ ДИСКА НИ ВЫКЛЮЧЕНИЯ, НИ ВЫХОДА ИЗ СЕАНСА *** КРЫШКУ НЕ ЗАКРЫВАТЬ — ЕЁ DISKGUARD НЕ ОСТАНОВИТ *** " +
+		"*** DISKGUARD.v1.1-GRN *** ОХРАНА ВНЕШНИХ ДИСКОВ *** ПОКА ДИСК В СЕТИ — MAC НЕ УСНЁТ ПО ПРОСТОЮ *** " +
+		"БЕЗ ИЗВЛЕЧЕНИЯ ДИСКА НИ ВЫКЛЮЧЕНИЯ, НИ ВЫХОДА ИЗ СЕАНСА *** КРЫШКУ НЕ ЗАКРЫВАТЬ — ЖМИ ⌃⌥⌘E И ВСЕ ДИСКИ ИЗВЛЕКУТСЯ *** " +
+		"ВЫДЕРНУЛИ КАБЕЛЬ? DISKGUARD ЗАМЕТИТ И ПРЕДЛОЖИТ ПРОВЕРКУ *** ZERKALO КОПИРУЕТ? ИЗВЛЕЧЕНИЕ ПОДОЖДЁТ *** " +
 		"ПЕРЕПОДКЛЮЧИТЬ КАБЕЛЬ? НЕ НАДО — ЖМИ «ПОДКЛЮЧИТЬ» *** GREETZ: ZERKALO.v1.0-GRN ***";
 
 	setInterval(function () { send("refresh"); }, 4000);
 	send("refresh");
 
 	// ---------- демо для предпросмотра в браузере ----------
-	function demo(cmd) {
+	function demo(cmd, arg) {
 		var demoState = window.__demo || (window.__demo = {
 			disks: [
-				{ name: "Backup_HDD", device: "disk6s1", whole: "disk6", fs: "exFAT", mount: "/Volumes/Backup_HDD", size: 500107862016, free: 61203030016 },
-				{ name: "Архив_USB", device: "disk7s1", whole: "disk7", fs: "APFS", mount: "", size: 128000000000, free: 0 }
+				{ name: "Backup_HDD", device: "disk6s1", whole: "disk6", fs: "exFAT", mount: "/Volumes/Backup_HDD", size: 500107862016, free: 41203030016,
+					guarded: true, unclean: "07.12 09:41", syscheck: "", zerkalo: "зеркало 12 мин назад", zerkaloClass: "good",
+					smart: "ОК · 38°C · 14210 ч · перен. 0 · ожид. 0 · ошиб. 0", smartClass: "good" },
+				{ name: "Архив_USB", device: "disk7s1", whole: "disk7", fs: "", mount: "", size: 128000000000, free: 0,
+					guarded: false, unclean: "", syscheck: "", zerkalo: "", zerkaloClass: "", smart: "", smartClass: "" }
 			],
-			sleepLocked: true, busy: "",
+			uncleanAbsent: ["Старый_Диск"],
+			sleepLocked: true, busy: "", busyFor: 0,
+			settings: { idle: 0, lid: true, hotkey: true },
 			log: [
-				"07.12.2026 11:10:20  запуск",
+				"07.12.2026 11:10:20  запуск v1.1",
 				"07.12.2026 11:10:20  сон по простою запрещён — диски: Backup_HDD",
-				"07.12.2026 11:10:23  запрос: выход из сеанса; внешние диски: [\"Backup_HDD\"]",
-				"07.12.2026 11:10:26  отменено — выход из сеанса остановлен(о)",
-				"07.12.2026 11:12:02  ВНИМАНИЕ: принудительный сон (крышка/меню) с подключённым диском: Backup_HDD"
+				"07.12.2026 11:12:02  [СОН] ВНИМАНИЕ: принудительный сон (крышка/меню) с подключённым диском: Backup_HDD",
+				"07.12.2026 11:12:40  [АВАРИЯ] «Backup_HDD» отключился без извлечения (кабель, сон или сбой питания)",
+				"07.12.2026 11:20:05  [ПОДКЛ] «Backup_HDD» подключён",
+				"07.12.2026 11:30:00  [ZERKALO] «claude → Backup»: код 0, скопировано",
+				"07.12.2026 11:31:10  [КРЫШКА] Mac на батарее, подключён «Backup_HDD» — напоминание"
 			]
 		});
+		var d = demoState.disks.filter(function (x) { return x.device === selected; })[0];
 		if (cmd === "mount" || cmd === "mountAll") { demoState.disks.forEach(function (d) { if (!d.mount) { d.mount = "/Volumes/" + d.name; d.free = 90e9; } }); }
-		if (cmd === "eject") { demoState.disks[0].mount = ""; }
+		if (cmd === "eject" || cmd === "ejectAll") { demoState.disks.forEach(function (d) { d.mount = ""; }); }
+		if (cmd === "guard" && d) { d.guarded = !d.guarded; }
+		if (cmd === "verify" && d) { d.unclean = ""; }
+		if (cmd === "idle") { var st = [0, 15, 30, 60, 120]; demoState.settings.idle = st[(st.indexOf(demoState.settings.idle) + 1) % st.length]; }
+		if (cmd === "lid") { demoState.settings.lid = !demoState.settings.lid; }
+		if (cmd === "hotkey") { demoState.settings.hotkey = !demoState.settings.hotkey; }
 		window.diskguardRender(JSON.parse(JSON.stringify(demoState)));
 	}
 })();

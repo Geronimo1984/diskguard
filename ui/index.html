@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>DISKGUARD.v1.0-GRN</title>
+<title>DISKGUARD.v1.1-GRN</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -10,7 +10,7 @@
 	<header id="top">
 		<div class="logo">
 			<div class="logo-main">DISKGUARD</div>
-			<div class="logo-sub">v1.0 &middot; GRN &middot; EXTERNAL DISK GUARD</div>
+			<div class="logo-sub">v1.1 &middot; GRN &middot; EXTERNAL DISK GUARD</div>
 		</div>
 		<div class="top-btns">
 			<button class="bev small" id="refreshBtn" title="Обновить">&#8635; ОБНОВИТЬ</button>
@@ -22,6 +22,7 @@
 			<div class="panel-title">[ ДИСКИ ]</div>
 			<div class="sunken" id="list"></div>
 			<button class="bev wide" id="mountAllBtn">&#9650; ПОДКЛЮЧИТЬ ВСЕ</button>
+			<button class="bev wide" id="ejectAllBtn" title="⌃⌥⌘E">&#9660; ИЗВЛЕЧЬ ВСЕ &nbsp;⌃⌥⌘E</button>
 		</section>
 
 		<section class="panel">
@@ -30,6 +31,7 @@
 				<div class="post"><span class="cap">СОН</span><span class="lamp" id="lampSleep"></span><span class="val" id="valSleep">—</span></div>
 				<div class="post"><span class="cap">ВЫКЛЮЧЕНИЕ</span><span class="lamp" id="lampOff"></span><span class="val" id="valOff">—</span></div>
 				<div class="post"><span class="cap">ДИСКИ</span><span class="lamp" id="lampDisks"></span><span class="val" id="valDisks">—</span></div>
+				<div class="post"><span class="cap">АВАРИЯ</span><span class="lamp" id="lampCrash"></span><span class="val" id="valCrash">—</span></div>
 			</div>
 			<div id="detail" class="sunken"></div>
 			<div class="progress-wrap">
@@ -43,11 +45,25 @@
 				<button class="bev" id="openBtn">ОТКРЫТЬ</button>
 				<button class="bev" id="logBtn">ЛОГ</button>
 			</div>
+			<div class="btn-row">
+				<button class="bev" id="verifyBtn">ПРОВЕРИТЬ</button>
+				<button class="bev" id="mirrorBtn">ЗЕРКАЛО И ИЗВЛЕЧЬ</button>
+				<button class="bev" id="guardBtn">ОХРАНА: ВКЛ</button>
+			</div>
 		</section>
 	</main>
 
+	<section class="panel" id="setPanel">
+		<div class="panel-title">[ НАСТРОЙКИ ]</div>
+		<div class="btn-row">
+			<button class="bev" id="idleBtn">АВТО-ИЗВЛЕЧЕНИЕ: ВЫКЛ</button>
+			<button class="bev" id="lidBtn">КРЫШКА: НАПОМИНАТЬ</button>
+			<button class="bev" id="hotkeyBtn">⌃⌥⌘E: ВКЛ</button>
+		</div>
+	</section>
+
 	<section class="panel" id="nfoPanel">
-		<div class="panel-title">[ DISKGUARD.NFO ]</div>
+		<div class="panel-title nfo-title"><span>[ DISKGUARD.NFO · ЖУРНАЛ ]</span><button class="bev small" id="filterBtn">ВАЖНОЕ</button></div>
 		<pre class="nfo" id="nfo"></pre>
 	</section>
 
