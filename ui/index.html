@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>STOROZH.v1.0-GRN</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="win">
+	<header id="top">
+		<div class="logo">
+			<div class="logo-main">STOROZH</div>
+			<div class="logo-sub">v1.0 &middot; GRN &middot; DISK GUARD</div>
+		</div>
+		<div class="top-btns">
+			<button class="bev small" id="refreshBtn" title="Обновить">&#8635; ОБНОВИТЬ</button>
+		</div>
+	</header>
+
+	<main>
+		<section class="panel">
+			<div class="panel-title">[ ДИСКИ ]</div>
+			<div class="sunken" id="list"></div>
+			<button class="bev wide" id="mountAllBtn">&#9650; ПОДКЛЮЧИТЬ ВСЕ</button>
+		</section>
+
+		<section class="panel">
+			<div class="panel-title">[ ОХРАНА ]</div>
+			<div class="posts">
+				<div class="post"><span class="cap">СОН</span><span class="lamp" id="lampSleep"></span><span class="val" id="valSleep">—</span></div>
+				<div class="post"><span class="cap">ВЫКЛЮЧЕНИЕ</span><span class="lamp" id="lampOff"></span><span class="val" id="valOff">—</span></div>
+				<div class="post"><span class="cap">ДИСКИ</span><span class="lamp" id="lampDisks"></span><span class="val" id="valDisks">—</span></div>
+			</div>
+			<div id="detail" class="sunken"></div>
+			<div class="progress-wrap">
+				<div class="fill-label"><span id="fillLeft">ЗАПОЛНЕНИЕ</span><span id="fillRight"></span></div>
+				<div class="progress"><div class="progress-fill disk" id="fillBar"></div></div>
+				<div class="progress-text" id="statusText">ГОТОВ К РАБОТЕ</div>
+			</div>
+			<div class="btn-row">
+				<button class="bev" id="mountBtn">ПОДКЛЮЧИТЬ</button>
+				<button class="bev" id="ejectBtn">ИЗВЛЕЧЬ</button>
+				<button class="bev" id="openBtn">ОТКРЫТЬ</button>
+				<button class="bev" id="logBtn">ЛОГ</button>
+			</div>
+		</section>
+	</main>
+
+	<section class="panel" id="nfoPanel">
+		<div class="panel-title">[ STOROZH.NFO ]</div>
+		<pre class="nfo" id="nfo"></pre>
+	</section>
+
+	<footer class="scroller"><div id="scrollText"></div></footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
