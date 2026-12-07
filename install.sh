@@ -1,24 +1,24 @@
 #!/bin/zsh
-# Установка STOROZH: ~/Applications/STOROZH.app + запуск при входе (LaunchAgent).
-# Если рядом лежит готовый STOROZH.app (из релиза) — ставится он; иначе собирается из исходников
+# Установка DiskGuard: ~/Applications/DiskGuard.app + запуск при входе (LaunchAgent).
+# Если рядом лежит готовый DiskGuard.app (из релиза) — ставится он; иначе собирается из исходников
 # (нужны Xcode Command Line Tools: xcode-select --install).
 set -e
 cd "$(dirname "$0")"
 
-APP="$HOME/Applications/STOROZH.app"
+APP="$HOME/Applications/DiskGuard.app"
 PLIST="$HOME/Library/LaunchAgents/ru.diskguard.plist"
 LABEL="ru.diskguard"
 
 mkdir -p "$HOME/Applications" "$HOME/Library/LaunchAgents"
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
-rm -rf "$APP"
+rm -rf "$APP" "$HOME/Applications/STOROZH.app"   # прежнее имя приложения
 
-if [ -d "./STOROZH.app" ]; then
-    cp -R ./STOROZH.app "$APP"
+if [ -d "./DiskGuard.app" ]; then
+    cp -R ./DiskGuard.app "$APP"
     xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
 else
     ./build.sh
-    cp -R build/STOROZH.app "$APP"
+    cp -R build/DiskGuard.app "$APP"
 fi
 
 cat > "$PLIST" <<PLISTEOF
@@ -38,4 +38,4 @@ cat > "$PLIST" <<PLISTEOF
 PLISTEOF
 
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
-echo "STOROZH установлен и запущен (значок диска в строке меню). Лог: ~/Library/Logs/DiskGuard.log"
+echo "DiskGuard установлен и запущен (значок диска в строке меню). Лог: ~/Library/Logs/DiskGuard.log"

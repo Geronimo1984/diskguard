@@ -1,9 +1,9 @@
 #!/bin/zsh
-# Сборка build/STOROZH.app (универсальная: Apple Silicon + Intel) и build/STOROZH-mac.zip для релиза.
+# Сборка build/DiskGuard.app (универсальная: Apple Silicon + Intel) и build/DiskGuard-mac.zip для релиза.
 set -e
 cd "$(dirname "$0")"
 
-APP=build/STOROZH.app
+APP=build/DiskGuard.app
 rm -rf build && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 swiftc -O -target arm64-apple-macos13.3 DiskGuard.swift -o build/DiskGuard-arm64
 swiftc -O -target x86_64-apple-macos13.3 DiskGuard.swift -o build/DiskGuard-x86_64
@@ -15,9 +15,9 @@ cp -R ui "$APP/Contents/Resources/ui"
 codesign --force --sign - "$APP"
 
 # архив релиза: приложение + установщик + удаление
-mkdir -p build/STOROZH
-cp -R "$APP" build/STOROZH/
-cp install.sh uninstall.sh build/STOROZH/
-(cd build && ditto -c -k --sequesterRsrc --keepParent STOROZH STOROZH-mac.zip)
-rm -rf build/STOROZH
-echo "готово: $APP, build/STOROZH-mac.zip"
+mkdir -p build/DiskGuard
+cp -R "$APP" build/DiskGuard/
+cp install.sh uninstall.sh build/DiskGuard/
+(cd build && ditto -c -k --sequesterRsrc --keepParent DiskGuard DiskGuard-mac.zip)
+rm -rf build/DiskGuard
+echo "готово: $APP, build/DiskGuard-mac.zip"

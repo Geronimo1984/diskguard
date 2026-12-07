@@ -19,7 +19,7 @@
 	var state = { disks: [], sleepLocked: false, busy: "", log: [] }, selected = null;
 
 	// Swift вызывает это при каждом изменении.
-	window.storozhRender = function (s) {
+	window.diskguardRender = function (s) {
 		state = s;
 		if (!state.disks.some(function (d) { return d.device === selected; })) {
 			selected = state.disks.length ? state.disks[0].device : null;
@@ -94,19 +94,21 @@
 
 	// ---------- NFO с журналом ----------
 	var FONT = {
+		D: ["██████▄ ", "██    ██", "██    ██", "██    ██", "██████▀ "],
+		I: ["██████", "  ██  ", "  ██  ", "  ██  ", "██████"],
 		S: [" ▄█████▄", "██      ", " ▀████▄ ", "      ██", " ▀█████▀"],
-		T: ["████████", "   ██   ", "   ██   ", "   ██   ", "   ██   "],
-		O: [" ▄████▄ ", "██    ██", "██    ██", "██    ██", " ▀████▀ "],
-		R: ["██████▄ ", "██    ██", "██████▀ ", "██  ▀█▄ ", "██    ██"],
-		Z: ["████████", "    ▄██▀", "  ▄██▀  ", "▄██▀    ", "████████"],
-		H: ["██    ██", "██    ██", "████████", "██    ██", "██    ██"]
+		K: ["██   ▄█▀", "██ ▄█▀  ", "████▄   ", "██  ▀█▄ ", "██    ██"],
+		G: [" ▄█████▄", "██      ", "██  ▄▄▄▄", "██    ██", " ▀█████▀"],
+		U: ["██    ██", "██    ██", "██    ██", "██    ██", " ▀████▀ "],
+		A: [" ▄████▄ ", "██    ██", "████████", "██    ██", "██    ██"],
+		R: ["██████▄ ", "██    ██", "██████▀ ", "██  ▀█▄ ", "██    ██"]
 	};
 	var NFO_HEAD = [0, 1, 2, 3, 4].map(function (row) {
-		return "  " + "STOROZH".split("").map(function (c) { return FONT[c][row]; }).join(" ");
+		return "  " + "DISKGUARD".split("").map(function (c) { return FONT[c][row]; }).join(" ");
 	}).concat([
 		"",
 		"  ╔══════════════════════════════════════════════════════════════╗",
-		"  ║  RELEASE : STOROZH.v1.0-GRN         TYPE : DISK GUARD        ║",
+		"  ║  RELEASE : DISKGUARD.v1.0-GRN       TYPE : DISK GUARD        ║",
 		"  ║  GUARDS  : SLEEP · SHUTDOWN · LOGOUT   TARGET : USB / TB     ║",
 		"  ╚══════════════════════════════════════════════════════════════╝",
 		""
@@ -137,8 +139,8 @@
 	$("refreshBtn").onclick = function () { send("refresh"); };
 
 	$("scrollText").textContent =
-		"*** STOROZH.v1.0-GRN *** ОХРАНА ВНЕШНИХ ДИСКОВ *** ПОКА ДИСК В СЕТИ — MAC НЕ УСНЁТ ПО ПРОСТОЮ *** " +
-		"БЕЗ ИЗВЛЕЧЕНИЯ ДИСКА НИ ВЫКЛЮЧЕНИЯ, НИ ВЫХОДА ИЗ СЕАНСА *** КРЫШКУ НЕ ЗАКРЫВАТЬ — ЕЁ СТОРОЖ НЕ ОСТАНОВИТ *** " +
+		"*** DISKGUARD.v1.0-GRN *** ОХРАНА ВНЕШНИХ ДИСКОВ *** ПОКА ДИСК В СЕТИ — MAC НЕ УСНЁТ ПО ПРОСТОЮ *** " +
+		"БЕЗ ИЗВЛЕЧЕНИЯ ДИСКА НИ ВЫКЛЮЧЕНИЯ, НИ ВЫХОДА ИЗ СЕАНСА *** КРЫШКУ НЕ ЗАКРЫВАТЬ — ЕЁ DISKGUARD НЕ ОСТАНОВИТ *** " +
 		"ПЕРЕПОДКЛЮЧИТЬ КАБЕЛЬ? НЕ НАДО — ЖМИ «ПОДКЛЮЧИТЬ» *** GREETZ: ZERKALO.v1.0-GRN ***";
 
 	setInterval(function () { send("refresh"); }, 4000);
@@ -162,6 +164,6 @@
 		});
 		if (cmd === "mount" || cmd === "mountAll") { demoState.disks.forEach(function (d) { if (!d.mount) { d.mount = "/Volumes/" + d.name; d.free = 90e9; } }); }
 		if (cmd === "eject") { demoState.disks[0].mount = ""; }
-		window.storozhRender(JSON.parse(JSON.stringify(demoState)));
+		window.diskguardRender(JSON.parse(JSON.stringify(demoState)));
 	}
 })();

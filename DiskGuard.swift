@@ -1,10 +1,10 @@
-// DiskGuard — сторож внешних дисков.
+// DiskGuard — охрана внешних дисков.
 // 1. Пока подключён внешний диск (USB/Thunderbolt, не образы симуляторов) —
 //    не даёт Mac уснуть по простою (IOPMAssertion PreventUserIdleSystemSleep).
 // 2. При выходе из сеанса / перезагрузке / выключении, если внешний диск подключён,
 //    останавливает процесс и спрашивает: «Извлечь и продолжить» или «Отмена».
 //    Без подтверждения и успешного извлечения сеанс не завершится.
-// 3. Значок в строке меню и окно STOROZH (стиль ZERKALO): подключить диски без переподключения кабеля, извлечь, лог.
+// 3. Значок в строке меню и окно DiskGuard (стиль ZERKALO): подключить диски без переподключения кабеля, извлечь, лог.
 // Принудительное засыпание (крышка, меню Apple → Сон) заблокировать нельзя — пишется в лог.
 
 import AppKit
@@ -201,11 +201,11 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
 
     func updateIcon(mounted: Bool) {
         let symbol = mounted ? "externaldrive.fill" : "externaldrive"
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Сторож дисков")
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "DiskGuard")
         image?.isTemplate = true
         statusItem?.button?.image = image
-        statusItem?.button?.toolTip = mounted ? "Сторож дисков: внешний диск подключён, сон по простою запрещён"
-                                              : "Сторож дисков: внешних дисков нет"
+        statusItem?.button?.toolTip = mounted ? "DiskGuard: внешний диск подключён, сон по простою запрещён"
+                                              : "DiskGuard: внешних дисков нет"
     }
 
     /// Меню собирается заново при каждом открытии — всегда актуальный список дисков.
@@ -213,7 +213,7 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
         menu.removeAllItems()
         let partitions = externalPartitions()
 
-        let openItem = NSMenuItem(title: "Открыть STOROZH…", action: #selector(showWindow), keyEquivalent: "")
+        let openItem = NSMenuItem(title: "Открыть DiskGuard…", action: #selector(showWindow), keyEquivalent: "")
         openItem.target = self
         menu.addItem(openItem)
         menu.addItem(.separator())
@@ -318,7 +318,7 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
         alert.runModal()
     }
 
-    // MARK: Окно STOROZH
+    // MARK: Окно DiskGuard
 
     @objc func showWindow() {
         if window == nil { buildWindow() }
@@ -337,7 +337,7 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
         let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 640),
                            styleMask: [.titled, .closable, .miniaturizable],
                            backing: .buffered, defer: false)
-        win.title = "STOROZH.v1.0-GRN"
+        win.title = "DISKGUARD.v1.0-GRN"
         win.titleVisibility = .hidden
         win.titlebarAppearsTransparent = true
         win.appearance = NSAppearance(named: .darkAqua)
@@ -346,7 +346,7 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
         win.delegate = self
         win.contentView = web
         win.center()
-        win.setFrameAutosaveName("STOROZH")
+        win.setFrameAutosaveName("DiskGuard")
 
         let uiFolder = Bundle.main.resourceURL!.appendingPathComponent("ui")
         web.loadFileURL(uiFolder.appendingPathComponent("index.html"), allowingReadAccessTo: uiFolder)
@@ -391,7 +391,7 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
             guard let data = try? JSONSerialization.data(withJSONObject: state),
                   let json = String(data: data, encoding: .utf8) else { return }
             DispatchQueue.main.async {
-                web.evaluateJavaScript("window.storozhRender && window.storozhRender(\(json))")
+                web.evaluateJavaScript("window.diskguardRender && window.diskguardRender(\(json))")
             }
         }
     }

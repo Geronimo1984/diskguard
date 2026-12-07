@@ -1,4 +1,4 @@
-"""Иконка STOROZH: хромированная S в зелёном неоновом щите на тёмном шлифованном металле.
+"""Иконка DiskGuard: хромированная D в зелёном неоновом щите на тёмном шлифованном металле.
 Корпус, фаска и винты — как у иконки ZERKALO (общая тема).
 
 Запуск: python3 assets/make_icon.py  → assets/icon.png (1024), assets/icon.icns.
@@ -108,8 +108,8 @@ def main():
     body.paste(green, (0, 0), glow.point(lambda v: min(255, int(v * 1.6))))
     body.paste(Image.new("RGB", (box, box), (170, 255, 200)), (0, 0), line)
 
-    # --- хромированная S в щите ---
-    lm = letter_mask(box, text="S", font_size=560, skew=0.14)
+    # --- хромированная D в щите ---
+    lm = letter_mask(box, text="D", font_size=560, skew=0.14)
     lm = lm.crop(lm.getbbox())
     lw, lh = lm.size
     scale = 310 / lh

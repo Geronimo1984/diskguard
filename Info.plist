@@ -3,8 +3,8 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key><string>ru.diskguard</string>
-    <key>CFBundleName</key><string>STOROZH</string>
-    <key>CFBundleDisplayName</key><string>STOROZH</string>
+    <key>CFBundleName</key><string>DiskGuard</string>
+    <key>CFBundleDisplayName</key><string>DiskGuard</string>
     <key>CFBundleExecutable</key><string>DiskGuard</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>1.0</string>

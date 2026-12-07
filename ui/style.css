@@ -110,7 +110,7 @@ main { display: grid; grid-template-columns: 270px 1fr; gap: 8px; min-height: 0;
 @keyframes scroll { to { transform: translateX(calc(-100% - 780px)); } }
 
 
-/* ===== STOROZH: своё ===== */
+/* ===== DISKGUARD: своё ===== */
 .logo-main { letter-spacing: 5px; }
 
 /* табло охраны: три поста с крупными индикаторами */
