@@ -1,4 +1,4 @@
-"""Иконка DiskGuard: хромированная D в зелёном неоновом щите на тёмном шлифованном металле.
+"""Иконка DiskGuard: хромированная D в фиолетовом неоновом щите на тёмном шлифованном металле.
 Корпус, фаска и винты — как у иконки ZERKALO (общая тема).
 
 Запуск: python3 assets/make_icon.py  → assets/icon.png (1024), assets/icon.icns.
@@ -75,7 +75,7 @@ def main():
     pad, box, radius = 100, 824, 185
 
     # --- корпус: тёмный металл со шлифовкой (как у ZERKALO) ---
-    body = vgrad(box, box, [(0, (88, 96, 106)), (0.45, (40, 45, 51)), (1, (22, 25, 28))])
+    body = vgrad(box, box, [(0, (94, 84, 110)), (0.45, (44, 37, 54)), (1, (24, 19, 30))])
     brush = Image.new("L", (box, box), 0)
     bd = ImageDraw.Draw(brush)
     for y in range(box):
@@ -88,25 +88,25 @@ def main():
         return ImageChops.offset(base, dx, dy)
     hi = ImageChops.subtract(base, shifted(8, 8)).filter(ImageFilter.GaussianBlur(2))
     lo = ImageChops.subtract(base, shifted(-8, -8)).filter(ImageFilter.GaussianBlur(2))
-    body.paste(Image.new("RGB", (box, box), (170, 180, 190)), (0, 0), hi.point(lambda v: int(v * 0.8)))
+    body.paste(Image.new("RGB", (box, box), (185, 172, 205)), (0, 0), hi.point(lambda v: int(v * 0.8)))
     body.paste(Image.new("RGB", (box, box), (6, 7, 8)), (0, 0), lo.point(lambda v: int(v * 0.9)))
     bev = ImageDraw.Draw(body)
     for cx, cy in ((120, 120), (box - 120, 120), (120, box - 120), (box - 120, box - 120)):
-        bev.ellipse((cx - 22, cy - 22, cx + 22, cy + 22), fill=(30, 34, 38), outline=(120, 130, 140), width=3)
-        bev.line((cx - 13, cy + 8, cx + 13, cy - 8), fill=(140, 150, 160), width=5)
+        bev.ellipse((cx - 22, cy - 22, cx + 22, cy + 22), fill=(33, 28, 40), outline=(132, 120, 150), width=3)
+        bev.line((cx - 13, cy + 8, cx + 13, cy - 8), fill=(152, 140, 170), width=5)
 
-    # --- щит: тёмная утопленная заливка + зелёный неон по контуру ---
+    # --- щит: тёмная утопленная заливка + фиолетовый неон по контуру ---
     pts = shield_points(box, 150, 655, 245)
     inner = Image.new("L", (box, box), 0)
     ImageDraw.Draw(inner).polygon(pts, fill=255)
-    body.paste(Image.new("RGB", (box, box), (10, 13, 15)), (0, 0), inner.point(lambda v: int(v * 0.85)))
+    body.paste(Image.new("RGB", (box, box), (13, 10, 17)), (0, 0), inner.point(lambda v: int(v * 0.85)))
 
     line = Image.new("L", (box, box), 0)
     ImageDraw.Draw(line).line(pts + [pts[0]], fill=255, width=16, joint="curve")
     glow = line.filter(ImageFilter.GaussianBlur(22))
-    green = Image.new("RGB", (box, box), (61, 255, 122))
+    green = Image.new("RGB", (box, box), (199, 125, 255))
     body.paste(green, (0, 0), glow.point(lambda v: min(255, int(v * 1.6))))
-    body.paste(Image.new("RGB", (box, box), (170, 255, 200)), (0, 0), line)
+    body.paste(Image.new("RGB", (box, box), (232, 200, 255)), (0, 0), line)
 
     # --- хромированная D в щите ---
     lm = letter_mask(box, text="D", font_size=560, skew=0.14)
@@ -117,15 +117,15 @@ def main():
     lw, lh = lm.size
     x0, y0 = (box - lw) // 2, 225
 
-    chrome = vgrad(lw, lh, [(0, (255, 255, 255)), (0.38, (185, 196, 204)), (0.5, (62, 71, 80)),
-                            (0.68, (159, 176, 189)), (1, (233, 242, 247))])
+    chrome = vgrad(lw, lh, [(0, (255, 255, 255)), (0.38, (205, 191, 224)), (0.5, (70, 60, 88)),
+                            (0.68, (185, 163, 214)), (1, (243, 234, 255))])
     shadow = Image.new("L", (box, box), 0)
     shadow.paste(lm, (x0 + 10, y0 + 12))
     shadow = shadow.filter(ImageFilter.GaussianBlur(6))
     body.paste(Image.new("RGB", (box, box), (0, 0, 0)), (0, 0), shadow.point(lambda v: int(v * 0.85)))
     body.paste(chrome, (x0, y0), lm)
     edge = lm.filter(ImageFilter.FIND_EDGES).point(lambda v: 255 if v > 40 else 0)
-    body.paste(Image.new("RGB", (lw, lh), (20, 24, 28)), (x0, y0), edge.point(lambda v: int(v * 0.6)))
+    body.paste(Image.new("RGB", (lw, lh), (24, 19, 30)), (x0, y0), edge.point(lambda v: int(v * 0.6)))
 
     # --- индикатор «под охраной» под щитом ---
     lx, ly, lr = box // 2, 728, 26
@@ -133,9 +133,9 @@ def main():
     ImageDraw.Draw(led_glow).ellipse((lx - lr, ly - lr, lx + lr, ly + lr), fill=255)
     body.paste(green, (0, 0), led_glow.filter(ImageFilter.GaussianBlur(20)).point(lambda v: int(v * 0.9)))
     led = ImageDraw.Draw(body)
-    led.ellipse((lx - lr - 6, ly - lr - 6, lx + lr + 6, ly + lr + 6), fill=(18, 21, 24), outline=(110, 120, 130), width=3)
-    led.ellipse((lx - lr, ly - lr, lx + lr, ly + lr), fill=(61, 255, 122))
-    led.ellipse((lx - lr + 9, ly - lr + 7, lx - 2, ly - 4), fill=(200, 255, 220))
+    led.ellipse((lx - lr - 6, ly - lr - 6, lx + lr + 6, ly + lr + 6), fill=(21, 17, 26), outline=(122, 110, 140), width=3)
+    led.ellipse((lx - lr, ly - lr, lx + lr, ly + lr), fill=(199, 125, 255))
+    led.ellipse((lx - lr + 9, ly - lr + 7, lx - 2, ly - 4), fill=(240, 220, 255))
 
     # --- сборка с тенью ---
     out = Image.new("RGBA", (S, S), (0, 0, 0, 0))

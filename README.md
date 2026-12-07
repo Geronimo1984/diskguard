@@ -1,9 +1,9 @@
 <p align="center"><img src="assets/icon.png" width="160" alt="DiskGuard"></p>
 
-# DiskGuard (DISKGUARD.v1.1-GRN)
+# DiskGuard (DISKGUARD.v1.1-VLT)
 
 Охрана внешних дисков для macOS: не даёт Mac уснуть, выключиться или завершить сеанс, пока внешний диск подключён и не извлечён.
-Оформление — в стиле [ZERKALO](https://github.com/Geronimo1984/zerkalo): тёмный металл, светодиоды, NFO-журнал.
+Оформление — как у [ZERKALO](https://github.com/Geronimo1984/zerkalo) (тёмный металл, светодиоды, NFO-журнал), но в своей, фиолетовой расцветке.
 
 **[Скачать последнюю версию](https://github.com/Geronimo1984/diskguard/releases/latest)** — `DiskGuard-mac.zip`.
 

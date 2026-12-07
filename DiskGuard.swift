@@ -1206,11 +1206,11 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
 
         let win = NSWindow(contentRect: size, styleMask: [.titled, .closable, .miniaturizable],
                            backing: .buffered, defer: false)
-        win.title = "DISKGUARD.v\(appVersion)-GRN"
+        win.title = "DISKGUARD.v\(appVersion)-VLT"
         win.titleVisibility = .hidden
         win.titlebarAppearsTransparent = true
         win.appearance = NSAppearance(named: .darkAqua)
-        win.backgroundColor = NSColor(red: 0.23, green: 0.25, blue: 0.28, alpha: 1)
+        win.backgroundColor = NSColor(red: 0.24, green: 0.20, blue: 0.28, alpha: 1)
         win.isReleasedWhenClosed = false
         win.delegate = self
         win.contentView = web

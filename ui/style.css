@@ -1,81 +1,81 @@
-/* Стиль взят из ZERKALO.v1.0-GRN (zerkalo/desktop/frontend/style.css) — общая тема. */
+/* Оформление как у ZERKALO.v1.0-GRN (zerkalo/desktop/frontend/style.css), своя расцветка — фиолетовая (VLT); журнал и бегущая строка — зелёные, как у ZERKALO. */
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: #101214; overflow: hidden; user-select: none; -webkit-user-select: none; }
-body { font: 12px/1.4 "Tahoma", "Verdana", "Geneva", sans-serif; color: #c9d1d6; }
+html, body { margin: 0; height: 100%; background: #120e16; overflow: hidden; user-select: none; -webkit-user-select: none; }
+body { font: 12px/1.4 "Tahoma", "Verdana", "Geneva", sans-serif; color: #d8cfe2; }
 
 /* тёмный шлифованный металл */
 #win {
 	height: 100vh; display: flex; flex-direction: column; gap: 8px; padding: 8px;
 	background:
 		repeating-linear-gradient(90deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px),
-		linear-gradient(180deg, #3a4047 0%, #23272c 45%, #1a1d21 100%);
+		linear-gradient(180deg, #3d3447 0%, #261f2c 45%, #1b1520 100%);
 	border: 1px solid #000;
-	box-shadow: inset 1px 1px 0 #5a626b, inset -1px -1px 0 #0a0b0c;
+	box-shadow: inset 1px 1px 0 #625870, inset -1px -1px 0 #0b090d;
 }
 
 /* шапка с хромированным логотипом */
 #top {
 	display: flex; align-items: center; justify-content: space-between; height: 74px; padding: 0 14px;
-	background: linear-gradient(180deg, #4b525a, #2a2f35 50%, #1c2024 51%, #262b30);
-	border: 1px solid #0b0c0d; box-shadow: inset 1px 1px 0 #6b747e, inset -1px -1px 0 #111;
+	background: linear-gradient(180deg, #4e4459, #2d2636 50%, #1e1825 51%, #292230);
+	border: 1px solid #0c0a0e; box-shadow: inset 1px 1px 0 #746a82, inset -1px -1px 0 #120e15;
 	cursor: default;
 }
 .logo-main {
 	font: 900 40px/1 "Arial Black", "Impact", sans-serif; letter-spacing: 6px; font-style: italic;
-	background: linear-gradient(180deg, #ffffff 0%, #b9c4cc 40%, #3e4750 52%, #9fb0bd 70%, #e9f2f7 100%);
+	background: linear-gradient(180deg, #ffffff 0%, #cdbfe0 40%, #463c58 52%, #b9a3d6 70%, #f3eaff 100%);
 	-webkit-background-clip: text; background-clip: text; color: transparent;
-	filter: drop-shadow(2px 2px 0 #000) drop-shadow(0 0 6px rgba(70, 220, 120, .35));
+	filter: drop-shadow(2px 2px 0 #000) drop-shadow(0 0 6px rgba(199, 125, 255, .45));
 }
-.logo-sub { font: 700 10px "Courier New", monospace; letter-spacing: 4px; color: #4fe07d; text-shadow: 0 0 4px #1f8c42; margin-top: 4px; }
+.logo-sub { font: 700 10px "Courier New", monospace; letter-spacing: 4px; color: #c77dff; text-shadow: 0 0 4px #7b2fc4; margin-top: 4px; }
 .top-btns { display: flex; gap: 6px; }
 
 main { display: grid; grid-template-columns: 270px 1fr; gap: 8px; min-height: 0; flex: 0 0 auto; }
 
 .panel {
 	padding: 8px; display: flex; flex-direction: column; gap: 6px;
-	background: linear-gradient(180deg, #2c3137, #22262b);
-	border: 1px solid #0a0b0c; box-shadow: inset 1px 1px 0 #4d555e, inset -1px -1px 0 #121417;
+	background: linear-gradient(180deg, #2f2838, #241e2b);
+	border: 1px solid #0b090d; box-shadow: inset 1px 1px 0 #564b63, inset -1px -1px 0 #141017;
 }
-.panel-title { font: 700 11px "Courier New", monospace; color: #8fa1ae; letter-spacing: 2px; }
+.panel-title { font: 700 11px "Courier New", monospace; color: #a594bb; letter-spacing: 2px; }
 .sunken {
-	background: #0c0e10; border: 1px solid #000; box-shadow: inset 2px 2px 0 #050607, inset -1px -1px 0 #3c434b;
+	background: #0e0b12; border: 1px solid #000; box-shadow: inset 2px 2px 0 #060508, inset -1px -1px 0 #433a4d;
 	padding: 6px; overflow: auto;
 }
 #list { flex: 1; min-height: 120px; }
 #detail { height: 138px; font: 12px "Courier New", monospace; }
-.empty { color: #5d6a74; text-align: center; padding-top: 34px; }
+.empty { color: #6c5f7a; text-align: center; padding-top: 34px; }
 
 .item { display: flex; align-items: center; gap: 8px; padding: 5px 6px; cursor: pointer; border: 1px solid transparent; }
-.item:hover { background: #161a1e; }
-.item.sel { background: #13301f; border-color: #2c7a48; }
-.item .name { flex: 1; font-weight: 700; color: #dfe7ec; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.item .ago { font: 10px "Courier New", monospace; color: #7d8b95; }
+.item:hover { background: #1a1520; }
+.item.sel { background: #2a1840; border-color: #8a4fc4; }
+.item .name { flex: 1; font-weight: 700; color: #ebe3f3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .ago { font: 10px "Courier New", monospace; color: #8c7f9b; }
 .led { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: inset -1px -1px 2px rgba(0,0,0,.6); }
 .led.ok { background: #3dff7a; box-shadow: 0 0 6px #3dff7a; }
 .led.off { background: #e0a12b; box-shadow: 0 0 5px #b97a10; }
 .led.err { background: #ff3d3d; box-shadow: 0 0 6px #ff3d3d; }
-.led.idle { background: #4a535b; }
+.led.idle { background: #4f4559; }
 .led.run { background: #3dc6ff; box-shadow: 0 0 6px #3dc6ff; animation: blink .6s steps(2) infinite; }
 @keyframes blink { 50% { opacity: .25; } }
 
 .kv { display: grid; grid-template-columns: 92px 1fr; gap: 1px 8px; }
-.kv .k { color: #6f7f8a; }
-.kv .v { color: #d6e0e6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kv .k { color: #7e7091; }
+.kv .v { color: #e3daee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .v.good { color: #4fe07d; } .v.warn { color: #e0a12b; } .v.bad { color: #ff6262; }
 .v.link { cursor: pointer; text-decoration: underline dotted; }
 
 /* кнопки со скосом */
 .bev {
-	font: 700 11px "Tahoma", sans-serif; letter-spacing: 1px; color: #e6edf1; cursor: pointer;
+	font: 700 11px "Tahoma", sans-serif; letter-spacing: 1px; color: #efe8f6; cursor: pointer;
 	padding: 6px 12px; min-width: 0;
-	background: linear-gradient(180deg, #59626c, #3a4148 50%, #30363c 51%, #3b4249);
-	border: 1px solid #08090a;
-	box-shadow: inset 1px 1px 0 #8b96a1, inset -1px -1px 0 #1b1f23, 1px 1px 0 #000;
+	background: linear-gradient(180deg, #615672, #40374b 50%, #352e3f 51%, #41384c);
+	border: 1px solid #09070b;
+	box-shadow: inset 1px 1px 0 #9a8dab, inset -1px -1px 0 #1e1925, 1px 1px 0 #000;
 	clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
 }
-.bev:hover { color: #6dff9a; }
-.bev:active { background: linear-gradient(180deg, #2a2f35, #3a4148); box-shadow: inset 1px 1px 0 #111, inset -1px -1px 0 #6b747e; padding: 7px 11px 5px 13px; }
-.bev:disabled { color: #59636b; cursor: default; }
+.bev:hover { color: #e0b3ff; }
+.bev:active { background: linear-gradient(180deg, #2d2636, #40374b); box-shadow: inset 1px 1px 0 #120e15, inset -1px -1px 0 #746a82; padding: 7px 11px 5px 13px; }
+.bev:disabled { color: #655a72; cursor: default; }
 .bev.small { padding: 3px 8px; font-size: 11px; }
 .bev.wide { width: 100%; }
 .btn-row { display: flex; gap: 6px; }
@@ -84,19 +84,19 @@ main { display: grid; grid-template-columns: 270px 1fr; gap: 8px; min-height: 0;
 .btn-row .bev:active { padding: 7px 9px 5px 11px; }
 
 /* полоса прогресса из блоков, как у инсталляторов */
-.progress { height: 20px; padding: 3px; background: #0a0c0d; border: 1px solid #000; box-shadow: inset 1px 1px 0 #050505, inset -1px -1px 0 #3c434b; }
+.progress { height: 20px; padding: 3px; background: #0b090e; border: 1px solid #000; box-shadow: inset 1px 1px 0 #050505, inset -1px -1px 0 #433a4d; }
 .progress-fill {
 	height: 100%; width: 0%;
-	background: repeating-linear-gradient(90deg, #39e070 0 9px, transparent 9px 12px);
-	filter: drop-shadow(0 0 3px #1fa64a); transition: width .2s;
+	background: repeating-linear-gradient(90deg, #b56cff 0 9px, transparent 9px 12px);
+	filter: drop-shadow(0 0 3px #7b2fc4); transition: width .2s;
 }
-.progress-text { font: 11px "Courier New", monospace; color: #4fe07d; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 15px; }
+.progress-text { font: 11px "Courier New", monospace; color: #c77dff; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 15px; }
 
 #nfoPanel { flex: 1; min-height: 0; }
 .nfo {
 	flex: 1; margin: 0; padding: 6px 8px; overflow: auto; user-select: text; -webkit-user-select: text;
 	font: 11px/1.25 "Menlo", "Consolas", "Courier New", monospace; color: #9ec7ab;
-	background: #050706; border: 1px solid #000; box-shadow: inset 2px 2px 0 #020303, inset -1px -1px 0 #2c3338;
+	background: #050706; border: 1px solid #000; box-shadow: inset 2px 2px 0 #020303, inset -1px -1px 0 #352c3d;
 }
 .nfo .hl { color: #5dff8c; } .nfo .bad { color: #ff6b6b; } .nfo .dim { color: #4f6656; }
 
@@ -117,33 +117,33 @@ main { display: grid; grid-template-columns: 270px 1fr; gap: 8px; min-height: 0;
 .posts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .post {
 	display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 4px 7px;
-	background: #0c0e10; border: 1px solid #000; box-shadow: inset 2px 2px 0 #050607, inset -1px -1px 0 #3c434b;
+	background: #0e0b12; border: 1px solid #000; box-shadow: inset 2px 2px 0 #060508, inset -1px -1px 0 #433a4d;
 }
-.post .cap { font: 700 10px "Courier New", monospace; letter-spacing: 2px; color: #6f7f8a; }
-.post .lamp { width: 22px; height: 22px; border-radius: 50%; background: #4a535b; box-shadow: inset -2px -2px 3px rgba(0,0,0,.6); }
+.post .cap { font: 700 10px "Courier New", monospace; letter-spacing: 2px; color: #7e7091; }
+.post .lamp { width: 22px; height: 22px; border-radius: 50%; background: #4f4559; box-shadow: inset -2px -2px 3px rgba(0,0,0,.6); }
 .post .lamp.ok { background: radial-gradient(circle at 35% 35%, #b8ffd0, #3dff7a 45%, #1d9c46); box-shadow: 0 0 10px #3dff7a; }
 .post .lamp.warn { background: radial-gradient(circle at 35% 35%, #ffe2a8, #e0a12b 45%, #8c5d0c); box-shadow: 0 0 9px #b97a10; }
 .post .lamp.run { background: radial-gradient(circle at 35% 35%, #c9f1ff, #3dc6ff 45%, #137aa8); box-shadow: 0 0 10px #3dc6ff; animation: blink .6s steps(2) infinite; }
-.post .val { font: 700 11px "Courier New", monospace; letter-spacing: 1px; color: #d6e0e6; text-align: center; white-space: nowrap; }
+.post .val { font: 700 11px "Courier New", monospace; letter-spacing: 1px; color: #e3daee; text-align: center; white-space: nowrap; }
 .post .val.good { color: #4fe07d; text-shadow: 0 0 4px #1f8c42; } .post .val.warn { color: #e0a12b; }
 
 /* шкала заполнения диска — блоки, как у прогресса */
-.fill-label { display: flex; justify-content: space-between; font: 11px "Courier New", monospace; color: #8fa1ae; }
+.fill-label { display: flex; justify-content: space-between; font: 11px "Courier New", monospace; color: #a594bb; }
 .progress-fill.disk { transition: width .4s; }
 .progress-fill.disk.high { background: repeating-linear-gradient(90deg, #e0a12b 0 9px, transparent 9px 12px); filter: drop-shadow(0 0 3px #b97a10); }
 
-.item .size { font: 10px "Courier New", monospace; color: #7d8b95; }
-.hint { font: 10px "Courier New", monospace; color: #5d6a74; text-align: center; }
+.item .size { font: 10px "Courier New", monospace; color: #8c7f9b; }
+.hint { font: 10px "Courier New", monospace; color: #6c5f7a; text-align: center; }
 
 /* v1.1 */
 .post .lamp.bad { background: radial-gradient(circle at 35% 35%, #ffc4c4, #ff3d3d 45%, #9c1d1d); box-shadow: 0 0 10px #ff3d3d; }
 .post .val.bad { color: #ff6262; }
 .v.run { color: #3dc6ff; }
-.v.na { color: #6f7f8a; }
+.v.na { color: #7e7091; }
 .item .flag { font: 700 10px "Courier New", monospace; color: #ff6262; }
-.item .flag.dim { color: #6f7f8a; }
+.item .flag.dim { color: #7e7091; }
 .item.ghost .name { color: #8a6b6b; }
 .nfo-title { display: flex; justify-content: space-between; align-items: center; }
 .nfo .warn { color: #e0a12b; }
-.bev.on { color: #4fe07d; }
+.bev.on { color: #d59bff; }
 .bev.alarm { color: #ff8a8a; }
