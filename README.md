@@ -7,7 +7,7 @@
 
 **[Скачать последнюю версию](https://github.com/Geronimo1984/diskguard/releases/latest)** — `DiskGuard-mac.zip`.
 
-![Окно DiskGuard: диски, табло охраны, заполнение диска и NFO-журнал](docs/screenshot-main.jpg)
+![Окно DiskGuard 1.1: диски, табло охраны с индикатором аварии, ZERKALO и SMART, настройки и NFO-журнал](docs/screenshot-main.jpg)
 
 ## Зачем он нужен
 
