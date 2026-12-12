@@ -30,7 +30,7 @@ cat > "$PLIST" <<PLISTEOF
     <key>ProgramArguments</key>
     <array><string>$APP/Contents/MacOS/DiskGuard</string></array>
     <key>RunAtLoad</key><true/>
-    <key>KeepAlive</key><true/>
+    <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
     <key>LimitLoadToSessionType</key><string>Aqua</string>
     <key>ProcessType</key><string>Interactive</string>
 </dict>

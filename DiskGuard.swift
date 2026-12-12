@@ -1,4 +1,4 @@
-// DiskGuard v1.1 — охрана внешних дисков.
+// DiskGuard v1.2 — охрана внешних дисков.
 // 1. Пока подключён охраняемый внешний диск (или macOS его проверяет) — Mac не уснёт по простою.
 // 2. Выход из сеанса / перезагрузка / выключение — только после подтверждения и успешного извлечения.
 // 3. Аварийное отключение (кабель выдернут, диск пропал во сне) — отметка, красный значок,
@@ -8,7 +8,10 @@
 // 6. SMART (если установлен smartctl), свободное место, журнал событий.
 // 7. Цветной значок, ⌃⌥⌘E — извлечь все диски, список охраняемых дисков, авто-извлечение при простое,
 //    напоминание о крышке при работе от батареи.
-// Сон при закрытой крышке (и меню Apple → Сон) заблокировать нельзя — только напоминание и запись в лог.
+// 8. Перед любым сном Mac (крышка, меню, фоновый «сон обслуживания») охраняемые диски штатно отключаются,
+//    после пробуждения — подключаются обратно. Диск, вставленный в спящий Mac, больше не теряется во сне.
+// 9. Диск вставлен, но macOS сам его не подключил за минуту — DiskGuard подключает его сам.
+// Сон при закрытой крышке (и меню Apple → Сон) заблокировать нельзя.
 
 import AppKit
 import Carbon
@@ -19,7 +22,7 @@ import IOKit.pwr_mgt
 import UserNotifications
 import WebKit
 
-let appVersion = "1.1"
+let appVersion = "1.2"
 
 // MARK: - Лог
 
@@ -94,6 +97,7 @@ struct Settings: Codable {
     var unclean: [String: Date] = [:]         // том → когда отключился без извлечения
     var mountedSeen: [String: String] = [:]   // охраняемые тома, подключённые при последней проверке → whole disk
     var smartBaseline: [String: [Int]] = [:]  // серийный номер → [переназначенные, ожидающие, неисправимые]
+    var unmountOnSleep = true                 // отключать диски перед сном и подключать после пробуждения
 
     init() {}
 
@@ -107,6 +111,7 @@ struct Settings: Codable {
         unclean          = try container.decodeIfPresent([String: Date].self, forKey: .unclean) ?? [:]
         mountedSeen      = try container.decodeIfPresent([String: String].self, forKey: .mountedSeen) ?? [:]
         smartBaseline    = try container.decodeIfPresent([String: [Int]].self, forKey: .smartBaseline) ?? [:]
+        unmountOnSleep   = try container.decodeIfPresent(Bool.self, forKey: .unmountOnSleep) ?? true
     }
 
     static var url: URL { supportURL.appendingPathComponent("settings.json") }
@@ -217,6 +222,8 @@ let approvalLock = NSLock()
 var approvals: [String: Date] = [:]   // имя тома или BSD-имя → когда система спросила разрешения
 let daQueue = DispatchQueue(label: "ru.diskguard.da")
 var daSession: DASession?
+var appeared: [String: Date] = [:]    // BSD-имя раздела → когда диск появился (вставлен) при работе DiskGuard
+var watchStarted = Date()
 
 func recordApproval(_ disk: DADisk) {
     var keys: [String] = []
@@ -246,11 +253,52 @@ func startDiskWatch() {
         recordApproval(disk)
         return nil
     }, nil)
-    DARegisterDiskAppearedCallback(session, nil, { _, _ in
+    DARegisterDiskAppearedCallback(session, nil, { disk, _ in
+        // Сразу после подписки система перечисляет уже вставленные диски — это не «появление».
+        if Date().timeIntervalSince(watchStarted) > 5, let bsd = DADiskGetBSDName(disk) {
+            approvalLock.lock()
+            appeared[String(cString: bsd)] = Date()
+            approvalLock.unlock()
+        }
         DispatchQueue.main.async { guardInstance?.scheduleRefresh() }
     }, nil)
+    watchStarted = Date()
     DASessionSetDispatchQueue(session, daQueue)
     daSession = session
+}
+
+// MARK: - Сон системы (IOKit)
+
+// Сообщения IOKit о сне (iokit_common_msg — макросы, в Swift недоступны).
+let messageCanSystemSleep: UInt32 = 0xE000_0270
+let messageSystemWillSleep: UInt32 = 0xE000_0280
+var powerRootPort: io_connect_t = 0
+var powerNotifier: io_object_t = 0
+
+/// Подписка на сон системы. В отличие от NSWorkspace.willSleepNotification, сюда приходит и сон
+/// из фонового пробуждения (DarkWake → «Maintenance Sleep»), когда экран так и не включался.
+func startSleepWatch() {
+    var port: IONotificationPortRef?
+    powerRootPort = IORegisterForSystemPower(nil, &port, { _, _, messageType, messageArgument in
+        let notificationID = Int(bitPattern: messageArgument)
+        switch messageType {
+        case messageCanSystemSleep:
+            IOAllowPowerChange(powerRootPort, notificationID)
+        case messageSystemWillSleep:
+            guard let instance = guardInstance else {
+                IOAllowPowerChange(powerRootPort, notificationID)
+                return
+            }
+            instance.unmountBeforeSleep { IOAllowPowerChange(powerRootPort, notificationID) }
+        default:
+            break
+        }
+    }, &powerNotifier)
+    guard powerRootPort != 0, let port else {
+        log("[СОН] не удалось подписаться на сон системы — диски перед сном отключаться не будут")
+        return
+    }
+    CFRunLoopAddSource(CFRunLoopGetMain(), IONotificationPortGetRunLoopSource(port).takeUnretainedValue(), .commonModes)
 }
 
 // MARK: - Системная проверка диска (fsck)
@@ -462,6 +510,8 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
     var refreshPending = false
     var hotKeyRef: EventHotKeyRef?
     var powerSource: CFRunLoopSource?
+    var autoMountTried: Set<String> = []         // разделы, которые DiskGuard уже пробовал подключить сам
+    var sleepUnmounted: Set<String> = []         // whole disks, отключённые перед сном, — подключить после пробуждения
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         log("запуск v\(appVersion)\(testMode ? " (тест)" : "")")
@@ -480,6 +530,7 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
         center.addObserver(self, selector: #selector(willSleep), name: NSWorkspace.willSleepNotification, object: nil)
         startDiskWatch()
         startPowerWatch()
+        startSleepWatch()
         installHotKeyHandler()
         applyHotKey()
 
@@ -528,6 +579,7 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
             settings.save()
         }
 
+        autoMountStuck(partitions)
         updateAssertion(volumes)
         checkFreeSpace(volumes)
         checkBatteryReminder()
@@ -535,6 +587,27 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
         zerkaloActive = zerkaloMirrors(on: volumes.map(\.path)).contains(where: zerkaloRunning)
         updateIcon()
         pushState()
+    }
+
+    /// Диск вставлен больше минуты назад, macOS его не подключил и не проверяет — подключить самим.
+    /// Один раз на каждое появление диска: отключённый вручную (Дисковая утилита) не трогаем.
+    func autoMountStuck(_ partitions: [ExternalPartition]) {
+        approvalLock.lock()
+        let seen = appeared
+        approvalLock.unlock()
+        let stuck = partitions.filter { partition in
+            guard partition.mountPoint == nil, settings.isGuarded(partition.name),
+                  systemChecks[partition.device] == nil, !autoMountTried.contains(partition.device),
+                  let since = seen[partition.device] else { return false }
+            let waited = Date().timeIntervalSince(since)
+            return waited > 60 && waited < 3600
+        }
+        guard !stuck.isEmpty, busyText == nil else { return }
+        for partition in stuck {
+            autoMountTried.insert(partition.device)
+            log("[ПОДКЛ] «\(partition.name)» вставлен, но macOS не подключил его за минуту — подключаю сам")
+        }
+        mount(Set(stuck.map(\.wholeDisk)))
     }
 
     /// Тома, пропавшие без согласования с системой, — аварийное отключение.
@@ -637,8 +710,49 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
     }
 
     @objc func willSleep() {
-        if !guardedMounted.isEmpty {
+        if !guardedMounted.isEmpty && !settings.unmountOnSleep {
             log("[СОН] ВНИМАНИЕ: принудительный сон (крышка/меню) с подключённым диском: \(guardedMounted.keys.sorted().joined(separator: ", "))")
+        }
+    }
+
+    /// Перед сном системы — штатно отключить охраняемые диски (без извлечения: устройство остаётся,
+    /// после пробуждения его можно подключить обратно). `done` разрешает сон; система ждёт его до 30 с.
+    func unmountBeforeSleep(_ done: @escaping () -> Void) {
+        let volumes = guardedMounted
+        guard settings.unmountOnSleep, !volumes.isEmpty else {
+            done()
+            return
+        }
+        let names = volumes.keys.sorted().joined(separator: ", ")
+        if testMode {
+            log("[СОН] тест: перед сном отключил бы \(names)")
+            done()
+            return
+        }
+        log("[СОН] Mac засыпает — отключаю \(names)")
+        DispatchQueue.global().async {
+            var unmounted: Set<String> = []
+            var failed: [String] = []
+            for whole in Set(volumes.values) where !whole.isEmpty {
+                let result = diskutil(["unmountDisk", whole])
+                log("[СОН] отключение \(whole): код \(result.code) — \(result.output)")
+                if result.code == 0 { unmounted.insert(whole) } else { failed.append(whole) }
+            }
+            DispatchQueue.main.async {
+                // Состояние — до сна: иначе после долгого сна пропажа дисков выглядела бы аварией.
+                self.sleepUnmounted.formUnion(unmounted)
+                for (name, whole) in volumes where unmounted.contains(whole) {
+                    self.guardedMounted[name] = nil
+                    log("[ИЗВЛ] «\(name)» отключён штатно перед сном")
+                }
+                self.settings.mountedSeen = self.guardedMounted
+                self.settings.save()
+                if !failed.isEmpty {
+                    let held = volumes.filter { failed.contains($0.value) }.keys.sorted().joined(separator: ", ")
+                    log("[СОН] ВНИМАНИЕ: не удалось отключить \(held) — диск занят, засыпаю с подключённым диском")
+                }
+                done()
+            }
         }
     }
 
@@ -647,10 +761,24 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
         // USB-диски после сна появляются не сразу.
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
             self.volumesChanged()
+            self.remountAfterSleep()
             guard !before.isEmpty else { return }
             let lost = before.keys.filter { self.guardedMounted[$0] == nil }
             log(lost.isEmpty ? "[СОН] пробуждение: диски на месте" : "[СОН] пробуждение: пропали \(lost.sorted().joined(separator: ", "))")
         }
+    }
+
+    /// Диски, отключённые перед сном и всё ещё вставленные, — подключить обратно.
+    func remountAfterSleep() {
+        guard !sleepUnmounted.isEmpty else { return }
+        let waiting = sleepUnmounted
+        sleepUnmounted = []
+        let present = Set(externalPartitions().filter { $0.mountPoint == nil && waiting.contains($0.wholeDisk) }.map(\.wholeDisk))
+        let missing = waiting.subtracting(present).subtracting(Set(guardedMounted.values))
+        if !missing.isEmpty { log("[СОН] после пробуждения нет дисков \(missing.sorted()) — вынуты во сне, это безопасно") }
+        if present.isEmpty { return }
+        log("[СОН] пробуждение: подключаю обратно \(present.sorted())")
+        mount(present)
     }
 
     // MARK: Строка меню
@@ -753,6 +881,8 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
         menu.addItem(.separator())
         menu.addItem(withTitle: hasAssertion ? "Сон по простою: запрещён" : "Сон по простою: разрешён", action: nil, keyEquivalent: "")
         menu.addItem(menuItem("Открыть лог", #selector(openLog)))
+        menu.addItem(NSMenuItem.separator())
+        menu.addItem(menuItem("Завершить DiskGuard", #selector(quitApp)))
     }
 
     // MARK: Подключение
@@ -1355,6 +1485,12 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
     }
 
     // MARK: Выход из сеанса / выключение
+
+    /// Завершение по просьбе пользователя: код 0 — launchd не перезапускает (KeepAlive только после сбоя).
+    @objc func quitApp() {
+        log("завершение по команде пользователя")
+        exit(0)
+    }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if isAsking { return .terminateCancel }
