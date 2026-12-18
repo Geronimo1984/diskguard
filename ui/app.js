@@ -101,6 +101,7 @@
 			kv("УСТРОЙСТВО", "/dev/" + d.device + (d.fs ? " · " + d.fs : "")) +
 			kv("ПУТЬ", d.mount || "—") +
 			kv("ОХРАНА", d.guarded ? "ВКЛЮЧЕНА" : "СНЯТА — Mac может уснуть, выключение не спросит", d.guarded ? "good" : "warn") +
+			(d.mount ? kv("SPOTLIGHT", d.spotlight ? "ИНДЕКСИРУЕТ — фоновая запись на диск" : "ВЫКЛЮЧЕН", d.spotlight ? "warn" : "good") : "") +
 			kv("АВАРИЯ", d.unclean ? "отключился без извлечения " + d.unclean + " — нужна проверка" : "не было", d.unclean ? "bad" : "") +
 			(d.zerkalo ? kv("ZERKALO", d.zerkalo, d.zerkaloClass) : "") +
 			(d.smart ? kv("SMART", d.smart, d.smartClass) : "") +
@@ -131,6 +132,9 @@
 		$("guardBtn").disabled = !d;
 		$("guardBtn").textContent = "ОХРАНА: " + (d && !d.guarded ? "ВЫКЛ" : "ВКЛ");
 		$("guardBtn").classList.toggle("on", !!(d && d.guarded));
+		$("spotBtn").disabled = !d || !d.mount;
+		$("spotBtn").textContent = "SPOTLIGHT: " + (d && d.mount && !d.spotlight ? "ВЫКЛ" : "ВКЛ");
+		$("spotBtn").classList.toggle("on", !!(d && d.mount && d.spotlight));
 		$("mountAllBtn").disabled = busy || !state.disks.some(function (d) { return !d.mount; });
 		$("ejectAllBtn").disabled = busy || !state.disks.some(function (d) { return d.mount; });
 	}
@@ -198,6 +202,7 @@
 	$("verifyBtn").onclick = withDisk("verify", "device");
 	$("mirrorBtn").onclick = withDisk("mirrorEject", "whole");
 	$("guardBtn").onclick = withDisk("guard", "name");
+	$("spotBtn").onclick = withDisk("spotlight", "mount");
 	$("logBtn").onclick = function () { send("log"); };
 	$("mountAllBtn").onclick = function () { send("mountAll"); };
 	$("ejectAllBtn").onclick = function () { send("ejectAll"); };
@@ -221,7 +226,7 @@
 		var demoState = window.__demo || (window.__demo = {
 			disks: [
 				{ name: "Backup_HDD", device: "disk6s1", whole: "disk6", fs: "exFAT", mount: "/Volumes/Backup_HDD", size: 500107862016, free: 41203030016,
-					guarded: true, unclean: "07.12 09:41", syscheck: "", zerkalo: "зеркало 12 мин назад", zerkaloClass: "good",
+					guarded: true, spotlight: false, unclean: "07.12 09:41", syscheck: "", zerkalo: "зеркало 12 мин назад", zerkaloClass: "good",
 					smart: "ОК · 38°C · 14210 ч · перен. 0 · ожид. 0 · ошиб. 0", smartClass: "good" },
 				{ name: "Архив_USB", device: "disk7s1", whole: "disk7", fs: "", mount: "", size: 128000000000, free: 0,
 					guarded: false, unclean: "", syscheck: "", zerkalo: "", zerkaloClass: "", smart: "", smartClass: "" }
@@ -243,6 +248,7 @@
 		if (cmd === "mount" || cmd === "mountAll") { demoState.disks.forEach(function (d) { if (!d.mount) { d.mount = "/Volumes/" + d.name; d.free = 90e9; } }); }
 		if (cmd === "eject" || cmd === "ejectAll") { demoState.disks.forEach(function (d) { d.mount = ""; }); }
 		if (cmd === "guard" && d) { d.guarded = !d.guarded; }
+		if (cmd === "spotlight") { demoState.disks.forEach(function (x) { if (x.mount === arg) { x.spotlight = !x.spotlight; } }); }
 		if (cmd === "verify" && d) { d.unclean = ""; }
 		if (cmd === "idle") { var st = [0, 15, 30, 60, 120]; demoState.settings.idle = st[(st.indexOf(demoState.settings.idle) + 1) % st.length]; }
 		if (cmd === "lid") { demoState.settings.lid = !demoState.settings.lid; }

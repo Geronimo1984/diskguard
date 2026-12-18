@@ -13,6 +13,8 @@
 // 9. Диск вставлен, но macOS сам его не подключил за минуту — DiskGuard подключает его сам.
 // 10. Диск с отметкой аварии DiskGuard не даёт подключить сразу и спрашивает: исправить и подключить
 //    (diskutil repairVolume) или не подключать. Повреждённый exFAT macOS не подключает даже только для чтения.
+// 11. Spotlight на подключённом диске можно выключить (mdutil -i off): индекс — постоянная фоновая запись,
+//    при обрыве кабеля чаще всего повреждается именно он.
 // Сон при закрытой крышке (и меню Apple → Сон) заблокировать нельзя.
 
 import AppKit
@@ -219,6 +221,11 @@ func eject(_ wholeDisks: [String], names: [String: String]) -> String? {
 /// Том подключён только для чтения.
 func isReadOnly(_ mountPoint: String) -> Bool {
     (try? URL(fileURLWithPath: mountPoint).resourceValues(forKeys: [.volumeIsReadOnlyKey]))?.volumeIsReadOnly ?? false
+}
+
+/// Индексация Spotlight на томе включена (mdutil -s; «Indexing disabled» — выключена).
+func spotlightEnabled(_ mountPoint: String) -> Bool {
+    !run("/usr/bin/mdutil", ["-s", mountPoint]).output.contains("Indexing disabled")
 }
 
 // MARK: - Штатное отключение (Disk Arbitration)
@@ -920,6 +927,11 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
         for partition in mounted where settings.unclean[partition.name] != nil {
             menu.addItem(menuItem("Проверить «\(partition.name)»", #selector(verifyOne(_:)), object: partition.device, enabled: idle))
         }
+        for partition in mounted {
+            guard let mount = partition.mountPoint else { continue }
+            let title = spotlightEnabled(mount) ? "Выключить Spotlight на «\(partition.name)»" : "Включить Spotlight на «\(partition.name)»"
+            menu.addItem(menuItem(title, #selector(spotlightOne(_:)), object: mount))
+        }
         if !settings.unclean.isEmpty {
             menu.addItem(menuItem("Снять отметку аварии", #selector(clearAllUnclean)))
         }
@@ -1145,6 +1157,26 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
     }
 
     // MARK: Проверка диска
+
+    @objc func spotlightOne(_ sender: NSMenuItem) {
+        guard let mount = sender.representedObject as? String else { return }
+        toggleSpotlight(mount)
+    }
+
+    /// Включить или выключить индексацию Spotlight на подключённом томе (mdutil -i, пароль не нужен).
+    func toggleSpotlight(_ mountPoint: String) {
+        guard !mountPoint.isEmpty, !testMode else { return }
+        let name = URL(fileURLWithPath: mountPoint).lastPathComponent
+        DispatchQueue.global().async {
+            let enable = !spotlightEnabled(mountPoint)
+            let result = run("/usr/bin/mdutil", ["-i", enable ? "on" : "off", mountPoint])
+            log("[SPOTLIGHT] «\(name)»: индексация \(enable ? "включена" : "выключена"): код \(result.code)")
+            DispatchQueue.main.async {
+                if result.code != 0 { self.showMessage("Spotlight на «\(name)» не переключился", result.output) }
+                self.pushState()
+            }
+        }
+    }
 
     @objc func verifyOne(_ sender: NSMenuItem) {
         guard let device = sender.representedObject as? String else { return }
@@ -1465,6 +1497,7 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
         case "open":        NSWorkspace.shared.open(URL(fileURLWithPath: disk))
         case "log":         openLog()
         case "guard":       toggleGuard(disk)
+        case "spotlight":   toggleSpotlight(disk)
         case "clearUnclean":
             settings.unclean[disk] = nil
             settings.save()
@@ -1522,7 +1555,9 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
                 var fileSystem = ""
                 var zerkalo = ""
                 var zerkaloClass = ""
+                var spotlight = false
                 if let mount = partition.mountPoint {
+                    spotlight = spotlightEnabled(mount)
                     let values = try? URL(fileURLWithPath: mount).resourceValues(forKeys: [.volumeAvailableCapacityKey, .volumeTypeNameKey])
                     free = Int64(values?.volumeAvailableCapacity ?? 0)
                     fileSystem = values?.volumeTypeName ?? ""
@@ -1539,7 +1574,7 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
                 let smartInfo = smart[partition.wholeDisk]
                 return ["name": partition.name, "device": partition.device, "whole": partition.wholeDisk,
                         "mount": partition.mountPoint ?? "", "size": partition.size, "free": free, "fs": fileSystem,
-                        "guarded": snapshot.isGuarded(partition.name),
+                        "guarded": snapshot.isGuarded(partition.name), "spotlight": spotlight,
                         "unclean": snapshot.unclean[partition.name].map(shortDate) ?? "",
                         "syscheck": checks[partition.device] ?? "",
                         "zerkalo": zerkalo, "zerkaloClass": zerkaloClass,
