@@ -11,6 +11,8 @@
 // 8. Перед любым сном Mac (крышка, меню, фоновый «сон обслуживания») охраняемые диски штатно отключаются,
 //    после пробуждения — подключаются обратно. Диск, вставленный в спящий Mac, больше не теряется во сне.
 // 9. Диск вставлен, но macOS сам его не подключил за минуту — DiskGuard подключает его сам.
+// 10. Диск с отметкой аварии DiskGuard не даёт подключить сразу и спрашивает: исправить и подключить
+//    (diskutil repairVolume) или не подключать. Повреждённый exFAT macOS не подключает даже только для чтения.
 // Сон при закрытой крышке (и меню Apple → Сон) заблокировать нельзя.
 
 import AppKit
@@ -22,7 +24,7 @@ import IOKit.pwr_mgt
 import UserNotifications
 import WebKit
 
-let appVersion = "1.2"
+let appVersion = "1.3"
 
 // MARK: - Лог
 
@@ -214,6 +216,11 @@ func eject(_ wholeDisks: [String], names: [String: String]) -> String? {
     return errors.isEmpty ? nil : errors.joined(separator: "\n")
 }
 
+/// Том подключён только для чтения.
+func isReadOnly(_ mountPoint: String) -> Bool {
+    (try? URL(fileURLWithPath: mountPoint).resourceValues(forKeys: [.volumeIsReadOnlyKey]))?.volumeIsReadOnly ?? false
+}
+
 // MARK: - Штатное отключение (Disk Arbitration)
 
 // Каждое штатное отключение (Finder, diskutil, DiskGuard) система согласует с подписчиками.
@@ -236,6 +243,40 @@ func recordApproval(_ disk: DADisk) {
     approvalLock.unlock()
 }
 
+// Подключение после аварии: macOS перед подключением проверяет диск (на большом exFAT — часами).
+// DiskGuard придерживает такое подключение и спрашивает, а подключает уже сам, по выбору.
+var mountAllowed: [String: Date] = [:]   // BSD-имя раздела → до какого времени подключение идёт без вопроса
+
+/// Разрешить подключение разделов без вопроса (DiskGuard подключает их сам) на две минуты.
+func allowMount(_ devices: [String]) {
+    approvalLock.lock()
+    for device in devices { mountAllowed[device] = Date().addingTimeInterval(120) }
+    approvalLock.unlock()
+}
+
+/// Согласование подключения: охраняемый внешний том с отметкой аварии — придержать и спросить.
+func mountDissent(_ disk: DADisk) -> Unmanaged<DADissenter>? {
+    guard let bsdName = DADiskGetBSDName(disk),
+          let info = DADiskCopyDescription(disk) as? [CFString: Any],
+          let name = info[kDADiskDescriptionVolumeNameKey] as? String,
+          info[kDADiskDescriptionDeviceInternalKey] as? Bool == false else { return nil }
+    let deviceProtocol = info[kDADiskDescriptionDeviceProtocolKey] as? String ?? ""
+    if deviceProtocol == "Disk Image" || deviceProtocol == "Virtual Interface" { return nil }
+
+    let settings = Settings.load()
+    guard settings.unclean[name] != nil, settings.isGuarded(name) else { return nil }
+    let device = String(cString: bsdName)
+    approvalLock.lock()
+    let allowed = mountAllowed[device].map { $0 > Date() } ?? false
+    approvalLock.unlock()
+    if allowed { return nil }
+
+    log("[АВАРИЯ] «\(name)» (\(device)): подключение придержано — спрашиваю, проверять ли диск")
+    DispatchQueue.main.async { guardInstance?.askMountUnclean(name: name, device: device) }
+    let reason = "DiskGuard: диск отключился без извлечения, выберите, проверять ли его" as CFString
+    return Unmanaged.passRetained(DADissenterCreate(kCFAllocatorDefault, DAReturn(kDAReturnNotPermitted), reason))
+}
+
 func approvedRecently(_ keys: [String]) -> Bool {
     approvalLock.lock()
     defer { approvalLock.unlock() }
@@ -252,6 +293,9 @@ func startDiskWatch() {
     DARegisterDiskEjectApprovalCallback(session, nil, { disk, _ in
         recordApproval(disk)
         return nil
+    }, nil)
+    DARegisterDiskMountApprovalCallback(session, nil, { disk, _ in
+        mountDissent(disk)
     }, nil)
     DARegisterDiskAppearedCallback(session, nil, { disk, _ in
         // Сразу после подписки система перечисляет уже вставленные диски — это не «появление».
@@ -512,6 +556,7 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
     var powerSource: CFRunLoopSource?
     var autoMountTried: Set<String> = []         // разделы, которые DiskGuard уже пробовал подключить сам
     var sleepUnmounted: Set<String> = []         // whole disks, отключённые перед сном, — подключить после пробуждения
+    var askingMount: Set<String> = []            // разделы, по которым сейчас открыт вопрос о проверке
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         log("запуск v\(appVersion)\(testMode ? " (тест)" : "")")
@@ -841,6 +886,7 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
         }
         for partition in partitions {
             var state = partition.mountPoint == nil ? "не подключён" : "подключён"
+            if let mountPoint = partition.mountPoint, isReadOnly(mountPoint) { state += " (только чтение)" }
             if systemChecks[partition.device] != nil { state = "macOS проверяет (\(systemChecks[partition.device]!))" }
             if !settings.isGuarded(partition.name) { state += ", без охраны" }
             menu.addItem(withTitle: "\(partition.name) — \(state)", action: nil, keyEquivalent: "")
@@ -893,7 +939,14 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
     }
 
     /// Подключает разделы указанных внешних дисков (diskutil mountDisk) в фоне.
-    func mount(_ wholeDisks: Set<String>) {
+    func mount(_ requested: Set<String>) {
+        // Разделы с отметкой аварии — сначала вопрос, подключение — по выбору.
+        let unclean = externalPartitions().filter { partition in
+            requested.contains(partition.wholeDisk) && partition.mountPoint == nil
+                && settings.unclean[partition.name] != nil && settings.isGuarded(partition.name)
+        }
+        for partition in unclean { askMountUnclean(name: partition.name, device: partition.device) }
+        let wholeDisks = requested.subtracting(unclean.map(\.wholeDisk))
         if wholeDisks.isEmpty { return }
         setBusy("Подключаю… (если идёт проверка диска — это надолго)")
         log("[ПОДКЛ] ручное подключение: \(wholeDisks.sorted())")
@@ -1131,6 +1184,38 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
         }
     }
 
+    /// Диск с отметкой аварии вставлен (или его подключают из меню) — спросить, проверять ли его.
+    func askMountUnclean(name: String, device: String) {
+        guard !askingMount.contains(device) else { return }
+        if isAsking {   // открыт вопрос о выходе из сеанса — спросить после него
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.askMountUnclean(name: name, device: device) }
+            return
+        }
+        askingMount.insert(device)
+        defer { askingMount.remove(device) }
+        autoMountTried.insert(device)   // сам не подключать — ждёт выбора
+        let since = settings.unclean[name] ?? Date()
+
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "«\(name)» отключился без извлечения"
+        alert.informativeText = "Это было \(shortDate(since)). Перед подключением диск нужно проверить и исправить — "
+            + "на exFAT macOS не подключает диск после обрыва, пока на нём есть ошибки, даже только для чтения.\n\n"
+            + "• Исправить и подключить — то же, что «Первая помощь» в Дисковой утилите. "
+            + "Обычно исправляется только служебная область диска, но файл, который записывался в момент обрыва, может пострадать. "
+            + "На большом диске это может занять 10–20 минут, всё это время диск недоступен.\n"
+            + "• Не подключать — подключить позже из меню DiskGuard."
+        alert.addButton(withTitle: "Исправить и подключить")
+        alert.addButton(withTitle: "Не подключать")
+        if alert.runModal() == .alertFirstButtonReturn {
+            log("[АВАРИЯ] «\(name)»: выбрано «Исправить и подключить»")
+            repair(device, name: name)
+        } else {
+            log("[АВАРИЯ] «\(name)»: не подключать — диск ждёт, подключить можно из меню")
+        }
+    }
+
     /// Проверка файловой системы (diskutil verifyVolume). exFAT/FAT проверяются только отключёнными —
     /// тогда том на время отключается и подключается обратно.
     func verify(_ device: String) {
@@ -1158,7 +1243,11 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
                     result = (unmount.code, "Не удалось отключить том для проверки: \(unmount.output)")
                 }
             }
-            if remount { diskutil(["mount", device]) }
+            if remount {
+                allowMount([device])
+                let readOnly = partition.mountPoint.map(isReadOnly) ?? false
+                diskutil(readOnly ? ["mount", "readOnly", device] : ["mount", device])
+            }
             let tail = result.output.split(separator: "\n").suffix(8).joined(separator: "\n")
             log("[ПРОВЕРКА] «\(name)»: код \(result.code) — \(tail.replacingOccurrences(of: "\n", with: " | "))")
             DispatchQueue.main.async {
@@ -1189,12 +1278,19 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
         alert.addButton(withTitle: "Исправить")
         alert.addButton(withTitle: "Отмена")
         guard alert.runModal() == .alertFirstButtonReturn, !testMode else { return }
+        repair(device, name: name)
+    }
+
+    /// Исправить файловую систему (diskutil repairVolume: проверка + исправление) и подключить раздел.
+    func repair(_ device: String, name: String) {
+        guard busyText == nil else { return }
         verifying = true
         setBusy("Исправляю «\(name)»… не отключайте диск")
         volumesChanged()
         log("[ПРОВЕРКА] исправление «\(name)» (\(device))")
         DispatchQueue.global().async {
             let result = diskutil(["repairVolume", device])
+            allowMount([device])
             diskutil(["mount", device])
             let tail = result.output.split(separator: "\n").suffix(8).joined(separator: "\n")
             log("[ПРОВЕРКА] исправление «\(name)»: код \(result.code) — \(tail.replacingOccurrences(of: "\n", with: " | "))")
