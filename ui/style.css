@@ -147,3 +147,5 @@ main { display: grid; grid-template-columns: 270px 1fr; gap: 8px; min-height: 0;
 .nfo .warn { color: #e0a12b; }
 .bev.on { color: #d59bff; }
 .bev.alarm { color: #ff8a8a; }
+/* окно в фоне — анимации стоят, не тратят процессор */
+body.paused * { animation-play-state: paused !important; }

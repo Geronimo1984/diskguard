@@ -8,6 +8,13 @@
 	}
 	function $(id) { return document.getElementById(id); }
 	function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+	// Перерисовывать только то, что изменилось: лишние замены innerHTML раздували память окна.
+	var drawn = {};
+	function setHtml(id, html) {
+		if (drawn[id] === html) return;
+		drawn[id] = html;
+		$(id).innerHTML = html;
+	}
 	function bytes(n) {
 		if (!n) return "—";
 		if (n >= 1e12) return (n / 1e12).toFixed(2) + " ТБ";
@@ -52,7 +59,7 @@
 			rows.push('<div class="item ghost"><span class="led err"></span><span class="name">' + esc(name) +
 				'</span><span class="flag">НЕТ · АВАРИЯ</span></div>');
 		});
-		$("list").innerHTML = rows.length ? rows.join("") : '<div class="empty">ВНЕШНИХ ДИСКОВ НЕТ<br><br>подключите кабель</div>';
+		setHtml("list", rows.length ? rows.join("") : '<div class="empty">ВНЕШНИХ ДИСКОВ НЕТ<br><br>подключите кабель</div>');
 	}
 
 	function post(id, cls, text, valCls) {
@@ -89,7 +96,7 @@
 	function renderDetail() {
 		var d = current();
 		if (!d) {
-			$("detail").innerHTML = '<div class="empty" style="padding-top:44px">Нет внешних дисков.</div>';
+			setHtml("detail", '<div class="empty" style="padding-top:44px">Нет внешних дисков.</div>');
 			$("fillBar").style.width = "0%"; $("fillRight").textContent = "";
 			$("statusText").textContent = busyLine() || "ГОТОВ К РАБОТЕ";
 			return;
@@ -106,7 +113,7 @@
 			(d.zerkalo ? kv("ZERKALO", d.zerkalo, d.zerkaloClass) : "") +
 			(d.smart ? kv("SMART", d.smart, d.smartClass) : "") +
 			"</div>";
-		$("detail").innerHTML = html;
+		setHtml("detail", html);
 
 		var used = d.mount && d.size ? (d.size - d.free) / d.size : 0;
 		$("fillBar").style.width = Math.round(used * 100) + "%";
@@ -184,7 +191,7 @@
 		}).join("\n");
 		var el = $("nfo");
 		var atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 4;
-		el.innerHTML = '<span class="hl">' + esc(NFO_HEAD.join("\n")) + "</span>\n" + body + "\n";
+		setHtml("nfo", '<span class="hl">' + esc(NFO_HEAD.join("\n")) + "</span>\n" + body + "\n");
 		if (atBottom && bridge) { el.scrollTop = el.scrollHeight; } // в демо-предпросмотре логотип остаётся видимым
 	}
 
@@ -218,8 +225,8 @@
 		"ВЫДЕРНУЛИ КАБЕЛЬ? DISKGUARD ЗАМЕТИТ И ПРЕДЛОЖИТ ПРОВЕРКУ *** ZERKALO КОПИРУЕТ? ИЗВЛЕЧЕНИЕ ПОДОЖДЁТ *** " +
 		"ПЕРЕПОДКЛЮЧИТЬ КАБЕЛЬ? НЕ НАДО — ЖМИ «ПОДКЛЮЧИТЬ» *** GREETZ: ZERKALO.v1.0-GRN ***";
 
-	setInterval(function () { send("refresh"); }, 4000);
-	send("refresh");
+	setInterval(function () { send("poll"); }, 4000);
+	send("ready");
 
 	// ---------- демо для предпросмотра в браузере ----------
 	function demo(cmd, arg) {

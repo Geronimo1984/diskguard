@@ -547,6 +547,7 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
     var statusItem: NSStatusItem!
     var window: NSWindow?
     var webView: WKWebView?
+    var lastPushed = ""                // что окно уже показывает — одинаковое состояние не перерисовывается
 
     var guardedMounted: [String: String] = [:]   // охраняемые подключённые тома → whole disk
     var systemChecks: [String: String] = [:]     // идущие fsck на внешних разделах: устройство → время
@@ -1482,12 +1483,38 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
         webView = web
     }
 
+    /// Окно закрыто — веб-движок выгружается из памяти; при открытии окно строится заново.
+    func windowWillClose(_ notification: Notification) {
+        guard let closing = window, notification.object as? NSWindow === closing else { return }
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "guard")
+        webView = nil
+        window = nil
+        DispatchQueue.main.async { closing.contentView = nil }
+    }
+
+    // Окно не в работе (сзади или миниатюрой Stage Manager) — бегущая строка стоит, частый опрос дисков выключен.
+    func applicationDidResignActive(_ notification: Notification) { setPaused(true) }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        setPaused(false)
+        pushState()
+    }
+
+    func setPaused(_ paused: Bool) {
+        webView?.evaluateJavaScript("document.body && document.body.classList.toggle('paused', \(paused))")
+    }
+
     /// Команды из окна.
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any], let command = body["cmd"] as? String else { return }
         let disk = body["disk"] as? String ?? ""
         let idle = busyText == nil
         switch command {
+        case "ready":       // страница загрузилась — отдать состояние целиком
+            lastPushed = ""
+            setPaused(!NSApp.isActive)
+            pushState()
+        case "poll":        if NSApp.isActive { pushState() }   // в фоне хватает проверки раз в минуту
         case "mount":       if idle && !disk.isEmpty { mount([disk]) }
         case "mountAll":    if idle { mountAll() }
         case "eject":       if idle && !disk.isEmpty { requestEject([disk]) }
@@ -1589,9 +1616,11 @@ final class Guard: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScriptMess
                 "uncleanAbsent": absentUnclean, "version": appVersion,
                 "settings": ["idle": snapshot.idleEjectMinutes, "lid": snapshot.lidReminder, "hotkey": snapshot.hotkey],
             ]
-            guard let data = try? JSONSerialization.data(withJSONObject: state),
+            guard let data = try? JSONSerialization.data(withJSONObject: state, options: .sortedKeys),
                   let json = String(data: data, encoding: .utf8) else { return }
             DispatchQueue.main.async {
+                guard web === self.webView, json != self.lastPushed else { return }
+                self.lastPushed = json
                 web.evaluateJavaScript("window.diskguardRender && window.diskguardRender(\(json))")
             }
         }
